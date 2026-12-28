@@ -1,9 +1,15 @@
 {
   "name": "@synapsmedia/ghost-pagefind-indexer",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "description": "Full-text search for a Ghost site without a search server: builds Pagefind indexes through Ghost's Content API",
-  "keywords": ["ghost", "ghost-cms", "pagefind", "search", "static-search"],
+  "keywords": [
+    "ghost",
+    "ghost-cms",
+    "pagefind",
+    "search",
+    "static-search"
+  ],
   "license": "MIT",
   "author": "Synaps Media",
   "repository": {
@@ -17,7 +23,9 @@
   "engines": {
     "node": ">=22.12"
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "bin": "dist/cli.js",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -47,7 +55,9 @@
     "vitest": "^5.0.3"
   },
   "release": {
-    "branches": ["main"],
+    "branches": [
+      "main"
+    ],
     "plugins": [
       "@semantic-release/commit-analyzer",
       "@semantic-release/release-notes-generator",
