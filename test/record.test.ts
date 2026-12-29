@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GhostPost } from "../src/content-api.js";
-import { authorRecord, postRecord, tagRecord } from "../src/record.js";
+import { authorRecord, MAX_TEXT_LENGTH, postRecord, tagRecord } from "../src/record.js";
 
 const post = (overrides: Partial<GhostPost> = {}): GhostPost => ({
   id: '64b000000000000000000001',
@@ -58,6 +58,11 @@ describe('the record format', () => {
     const { meta, filters } = postRecord(post({ tags, authors: [{ name: 'Ada', slug: 'ada' }] }), 'post', 'en', true, { tag: ['old'], author: ['ada'] });
     expect(meta).toMatchObject({ tags: 'News, Old', authors: 'Ada' });
     expect(filters).toEqual({ kind: ['post'], visibility: ['public'], year: ['2026'], tag: ['News'] });
+  });
+
+  it('of a very long post, not cut in the middle of an emoji', () => {
+    const { content } = postRecord(post({ title: 'Long', html: `<p>${'a'.repeat(MAX_TEXT_LENGTH - 1)}😀 the rest</p>` }), 'post', 'en', false);
+    expect(content.slice(-2)).toBe('aa');
   });
 
   it('of a tag and an author', () => {
