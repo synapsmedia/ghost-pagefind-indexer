@@ -1,6 +1,6 @@
 {
   "name": "@synapsmedia/ghost-pagefind-indexer",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "Full-text search for a Ghost site without a search server: builds Pagefind indexes through Ghost's Content API",
   "keywords": [
