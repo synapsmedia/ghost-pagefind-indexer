@@ -95,12 +95,25 @@ export const contentApi = ({ url, key, filter, fetch = globalThis.fetch as Fetch
       return { siteUrl: settings.url, language: settings.locale || 'en' };
     },
 
-    /** Every published post and page to index, without its text. */
+    /**
+     * Every published post and page to index, without its text. Continues after the last id
+     * instead of asking for page 2, 3 and so on: for those, the database goes through everything
+     * before them again.
+     */
     async listPosts(): Promise<IndexablePost[]> {
       const posts: IndexablePost[] = [];
       for (const kind of ['post', 'page'] as const) {
-        const items = await browse<{ id: string; published_at: string | null; updated_at: string | null }>(`${kind}s`, { fields: 'id,published_at,updated_at', order: 'id asc', ...(filter ? { filter } : {}) });
-        posts.push(...items.map(({ id, published_at, updated_at }) => ({ id, kind, publishedAt: published_at ?? '', updatedAt: updated_at ?? '' })));
+        for (let after = ''; ;) {
+          const conditions = [...(filter ? [`(${filter})`] : []), ...(after ? [`id:>'${after}'`] : [])];
+          const result = await get(`${kind}s`, {
+            fields: 'id,published_at,updated_at', order: 'id asc', limit: String(PAGE_SIZE),
+            ...(conditions.length ? { filter: conditions.join('+') } : {}),
+          });
+          const items: { id: string; published_at: string | null; updated_at: string | null }[] = result[`${kind}s`];
+          posts.push(...items.map(({ id, published_at, updated_at }) => ({ id, kind, publishedAt: published_at ?? '', updatedAt: updated_at ?? '' })));
+          if (!items.length || !result.meta?.pagination?.next) break;
+          after = items.at(-1)!.id;
+        }
       }
       return posts;
     },
