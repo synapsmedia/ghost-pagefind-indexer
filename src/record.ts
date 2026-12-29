@@ -11,6 +11,9 @@ export interface Hidden {
   author: readonly string[];
 }
 
+/** Without the half of an emoji the cut may leave at the end: Pagefind refuses a record with one, and with it the whole index. */
+const cut = (text: string) => text.slice(0, MAX_TEXT_LENGTH).replace(/[\uD800-\uDBFF]$/, '');
+
 const NOTHING: Hidden = { tag: [], author: [] };
 const named = (items: { name: string; slug: string }[] = [], hidden: readonly string[] = []) => items.filter(({ slug }) => !hidden.includes(slug)).map(({ name }) => name);
 
@@ -28,7 +31,7 @@ export const postRecord = (post: GhostPost, kind: 'post' | 'page', language: str
     language,
     url: post.url,
     title: post.title,
-    text: htmlToText(post.html ?? '').slice(0, MAX_TEXT_LENGTH),
+    text: cut(htmlToText(post.html ?? '')),
     excerpt: post.custom_excerpt,
     tags: named(tags),
     authors: named(authors),
