@@ -13,8 +13,9 @@ const ghost = (resources: Record<string, any>, url = 'https://example.com') => {
     if (key !== 'key') return { ok: false, status: 401, json: async () => ({}) };
     const resource = pathname.split('/').at(-2)!;
     if (resource === 'settings') return { ok: true, status: 200, json: async () => resources };
-    const [limit, page] = [Number(params.limit), Number(params.page)];
-    const items = resources[resource] ?? [];
+    const [limit, page] = [Number(params.limit), Number(params.page ?? 1)];
+    const after = params.filter?.match(/id:>'(\w+)'$/)?.[1];
+    const items = (resources[resource] ?? []).filter((item: any) => !after || item.id > after);
     return {
       ok: true,
       status: 200,
@@ -25,23 +26,27 @@ const ghost = (resources: Record<string, any>, url = 'https://example.com') => {
 };
 
 describe('contentApi', () => {
-  it('lists every published post and page, page by page and without their text', async () => {
+  it('lists every published post and page, a hundred at a time and without their text', async () => {
     const posts = Array.from({ length: 150 }, (_, n) => ({ id: id(n), published_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-02-01T00:00:00.000Z' }));
     const { api, requests } = ghost({ posts, pages: [{ id: id(900), published_at: null, updated_at: null }] });
     const listed = await api.listPosts();
     expect(listed).toHaveLength(151);
     expect(listed[0]).toEqual({ id: id(0), kind: 'post', publishedAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-02-01T00:00:00.000Z' });
     expect(listed[150]).toEqual({ id: id(900), kind: 'page', publishedAt: '', updatedAt: '' });
-    expect(requests.map(({ path, params }) => `${path} ${params.page}`)).toEqual([
-      'https://example.com/ghost/api/content/posts/ 1', 'https://example.com/ghost/api/content/posts/ 2', 'https://example.com/ghost/api/content/pages/ 1',
+    // After the last id, not page 2: that gets slower with every page.
+    expect(requests.map(({ path, params }) => [path, params.page, params.filter])).toEqual([
+      ['https://example.com/ghost/api/content/posts/', undefined, undefined],
+      ['https://example.com/ghost/api/content/posts/', undefined, `id:>'${id(99)}'`],
+      ['https://example.com/ghost/api/content/pages/', undefined, undefined],
     ]);
     expect(requests[0].params.fields).toBe('id,published_at,updated_at');
   });
 
   it('lists only what a filter lets through', async () => {
-    const { requests, fetch } = ghost({ posts: [{ id: id(1), published_at: null, updated_at: null }] });
-    await contentApi({ url: 'https://example.com', key: 'key', filter: 'tag:-hash-no-search', fetch }).listPosts();
-    expect(requests.map(({ params }) => params.filter)).toEqual(['tag:-hash-no-search', 'tag:-hash-no-search']);
+    const { requests, fetch } = ghost({ posts: Array.from({ length: 101 }, (_, n) => ({ id: id(n), published_at: null, updated_at: null })) });
+    await contentApi({ url: 'https://example.com', key: 'key', filter: 'tag:a,tag:b', fetch }).listPosts();
+    // In brackets: a comma means "or", which would let everything after the id through.
+    expect(requests.map(({ params }) => params.filter)).toEqual(['(tag:a,tag:b)', `(tag:a,tag:b)+id:>'${id(99)}'`, '(tag:a,tag:b)']);
   });
 
   it('asks for the visibility with the text: Ghost needs it to leave out what is members-only', async () => {
